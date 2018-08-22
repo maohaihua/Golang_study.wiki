@@ -70,7 +70,109 @@ V1: 实现 Set(), Get(), GetOk(), GetAll(), GetAllOk()
 
 设计数据结构存储数据：map[*http.Request]map[interface{}]interface{}
 写测试
-实现 参考代码 ​
+实现 参考代码 
+https://github.com/Focinfi/context/commit/10e84279d3843802a70a7d0e97a4dd6cd95ae3dc​
+context.go
+package context
+
+ import (
+ 	"net/http"
+ )
+
+ var data = make(map[*http.Request]map[interface{}]interface{})
+
+ func Set(req *http.Request, key, value interface{}) {
+ 	if data[req] == nil {
+ 		data[req] = make(map[interface{}]interface{})
+ 	}
+ 	data[req][key] = value
+ }
+
+ func Get(req *http.Request, key interface{}) interface{} {
+ 	return data[req][key]
+ }
+
+ func GetOk(req *http.Request, key interface{}) (val interface{}, ok bool) {
+ 	if val = Get(req, key); val != nil {
+ 		ok = true
+ 	}
+ 	return
+ }
+
+ func GetAll(req *http.Request) map[interface{}]interface{} {
+ 	vals := make(map[interface{}]interface{})
+ 	for key := range data[req] {
+ 		vals[key] = data[req][key]
+ 	}
+ 	return vals
+ }
+
+ func GetAllOk(req *http.Request) (allVal map[interface{}]interface{}, ok bool) {
+ 	if allVal = GetAll(req); len(allVal) != 0 {
+ 		ok = true
+ 	}
+ 	return
+ }
+
+context_test.go
+package context
+
+ import (
+ 	"net/http"
+ 	"testing"
+ )
+
+ var request, _ = http.NewRequest("get", "localhost:8080/", nil)
+ var emptyReq, _ = http.NewRequest("get", "localhost:8080/", nil)
+
+ const (
+ 	key1 = iota
+ 	key2
+ )
+
+ func assertEqual(t *testing.T, result, expected interface{}) {
+ 	if result != expected {
+ 		t.Errorf("expected %v, got %v", expected, result)
+ 	}
+ }
+
+ func TestSet(t *testing.T) {
+ 	Set(request, key1, "value")
+ 	assertEqual(t, data[request][key1], "value")
+ }
+
+ func TestGet(t *testing.T) {
+ 	val := Get(emptyReq, key1)
+ 	val = "v"
+ 	val = Get(emptyReq, key1)
+ 	assertEqual(t, val, nil)
+ 	val = Get(request, key1)
+ 	assertEqual(t, val, "value")
+ }
+
+ func TestGetok(t *testing.T) {
+ 	val, ok := GetOk(request, key1)
+ 	assertEqual(t, val, "value")
+ 	assertEqual(t, ok, true)
+ }
+
+ func TestGetAll(t *testing.T) {
+ 	allVal := GetAll(emptyReq)
+ 	assertEqual(t, len(allVal), 0)
+
+ 	allVal = GetAll(request)
+ 	allVal[key2] = "value2"
+ 	allVal = GetAll(request)
+ 	assertEqual(t, len(allVal), 1)
+ }
+
+ func TestGetAllOk(t *testing.T) {
+ 	allVal, ok := GetAllOk(request)
+ 	assertEqual(t, len(allVal), 1)
+ 	assertEqual(t, ok, true)
+ }
+
+
 V2: 实现 Delete(), Clear(), ClearHandler()
 
 ClearHandler() 利用 http.HandlerFunc() + defer
